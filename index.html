@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبر دقة RTK وGNSS للمسيّرات | Drone RTK GNSS Accuracy Lab — المبرمج مرتضى</title>
+<meta name="description" content="Real DOP geometry from your satellite azimuth/elevation, RTK baseline ppm error budget and Go/No-Go verdict for drone surveying. حساب DOP حقيقي وميزانية خطأ RTK لمسح المسيّرات.">
+<style>
+:root{--bg:#06121f;--bg2:#0a1e33;--card:rgba(16,42,67,.72);--card2:rgba(22,56,88,.55);--line:rgba(110,200,255,.22);--txt:#eaf6ff;--mut:#9fc3dd;--acc:#22d3ee;--acc2:#34d399;--warn:#fbbf24;--bad:#fb7185;--vio:#a78bfa;--r:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:radial-gradient(1100px 600px at 85% -10%,#134e6e 0,transparent 60%),radial-gradient(900px 500px at 0% 110%,#123a5e 0,transparent 55%),linear-gradient(160deg,var(--bg),var(--bg2));color:var(--txt);min-height:100vh;overflow-x:hidden}
+a{color:var(--acc)}button,input,select,textarea{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 14px 90px}
+header.hero{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:22px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(135deg,rgba(14,60,92,.85),rgba(10,32,54,.7));backdrop-filter:blur(10px);box-shadow:0 18px 50px rgba(0,0,0,.35);animation:rise .6s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.hero h1{margin:0;font-size:clamp(22px,4vw,36px);line-height:1.25}
+.hero p{margin:8px 0 0;color:var(--mut);max-width:720px;line-height:1.7}
+.badge{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border:1px solid var(--line);border-radius:999px;color:var(--acc);font-size:13px;background:rgba(34,211,238,.08)}
+.langbtn{background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;font-weight:700;transition:transform .2s,box-shadow .2s}
+.langbtn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(14,165,201,.4)}
+.orbit{width:92px;height:92px;flex:0 0 auto}
+.orbit .ring{fill:none;stroke:rgba(110,200,255,.35);stroke-width:1.4;stroke-dasharray:4 5;transform-origin:46px 46px;animation:spin 14s linear infinite}
+.orbit .ring2{animation-duration:22s;animation-direction:reverse}
+.orbit .sat{fill:#22d3ee;filter:drop-shadow(0 0 5px #22d3ee)}
+.orbit .sat2{fill:#34d399;filter:drop-shadow(0 0 5px #34d399)}
+.orbit .drone{fill:#eaf6ff}
+@keyframes spin{to{transform:rotate(360deg)}}
+section.card{margin-top:16px;padding:18px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);backdrop-filter:blur(10px);animation:rise .6s ease both}
+section.card h2{margin:0 0 6px;font-size:20px;display:flex;gap:10px;align-items:center}
+section.card .sub{color:var(--mut);margin:0 0 14px;line-height:1.7;font-size:14px}
+.ico{width:26px;height:26px;flex:0 0 auto;color:var(--acc);transition:transform .35s}
+.card:hover .ico{transform:rotate(-8deg) scale(1.12)}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.kpi{padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);transition:transform .25s,border-color .25s}
+.kpi:hover{transform:translateY(-3px);border-color:var(--acc)}
+.kpi .lab{color:var(--mut);font-size:12.5px;line-height:1.5}
+.kpi .val{font-size:26px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .unit{font-size:13px;color:var(--mut);font-weight:600}
+.kpi.good .val{color:var(--acc2)}.kpi.warn .val{color:var(--warn)}.kpi.bad .val{color:var(--bad)}
+.verdict{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(6,24,40,.6)}
+.verdict .big{font-size:24px;font-weight:900;padding:8px 22px;border-radius:999px}
+.verdict.go .big{background:rgba(52,211,153,.18);color:var(--acc2);border:1px solid var(--acc2)}
+.verdict.nogo .big{background:rgba(251,113,133,.15);color:var(--bad);border:1px solid var(--bad)}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.chk{font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.chk.ok{color:var(--acc2);border-color:rgba(52,211,153,.5)}
+.chk.no{color:var(--bad);border-color:rgba(251,113,133,.5)}
+.cols{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
+label.f input,label.f select,label.f textarea{font-size:16px}
+label.f span{display:block;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:rgba(4,18,32,.75);color:var(--txt);outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+input[type=range]{padding:0;accent-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;font-weight:700;transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,165,201,.35)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.danger{background:linear-gradient(135deg,#e11d48,#9f1239)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+table{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid rgba(110,200,255,.13);text-align:center;vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12.5px}
+td input,td select{padding:8px;font-size:16px;text-align:center;min-height:40px}
+td input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc2)}
+tr.below{opacity:.68}
+.tblwrap{overflow-x:auto}
+canvas.chart{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--mut);font-size:13px;margin-top:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:5px;vertical-align:-1px}
+.note{border-inline-start:4px solid var(--warn);background:rgba(251,191,36,.08);padding:12px 14px;border-radius:10px;color:#fde9c0;line-height:1.8;font-size:14px}
+.sample{border:1px dashed var(--vio);color:#ddd0ff;background:rgba(167,139,250,.09);padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.7}
+#log{max-height:180px;overflow:auto;font-size:13px;color:var(--mut);line-height:1.9;margin:0;padding-inline-start:20px}
+footer{margin-top:22px;text-align:center;color:var(--mut);line-height:2;font-size:14px}
+footer a{text-decoration:none}
+.how ol{line-height:2;color:var(--mut);padding-inline-start:22px}
+.how b{color:var(--txt)}
+/* Sabouna */
+#sabBtn{position:fixed;bottom:20px;inset-inline-end:20px;width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background:radial-gradient(circle at 32% 28%,#ff8a8a,#ef1d1d 55%,#b30d0d);cursor:pointer;z-index:60;box-shadow:0 14px 34px rgba(239,29,29,.45);transition:transform .25s;padding:0}
+#sabBtn:hover{transform:scale(1.08)}
+#sabBtn .eye{position:absolute;top:24px;width:13px;height:16px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{inset-inline-start:15px}#sabBtn .eye.r{inset-inline-end:15px}
+#sabBtn .pupil{position:absolute;width:6px;height:7px;background:#141414;border-radius:50%;top:4px;left:3.5px;transition:transform .08s linear}
+#sabPanel{visibility:hidden;position:fixed;bottom:96px;inset-inline-end:20px;width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 130px));display:flex;flex-direction:column;background:rgba(8,28,47,.97);border:1px solid var(--line);border-radius:20px;z-index:61;box-shadow:0 24px 60px rgba(0,0,0,.55);opacity:0;transform:translateY(16px) scale(.97);pointer-events:none;transition:opacity .3s,transform .3s}
+#sabPanel.open{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+#sabPanel .head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:800}
+#sabMsgs{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.75}
+.msg{padding:10px 13px;border-radius:14px;max-width:92%;white-space:pre-wrap;word-break:break-word}
+.msg.bot{background:rgba(34,211,238,.12);align-self:flex-start}
+.msg.me{background:rgba(52,211,153,.16);align-self:flex-end}
+.quick{display:flex;flex-wrap:wrap;gap:7px;padding:0 14px 10px}
+.quick button{background:transparent;border:1px solid var(--line);color:var(--acc);border-radius:999px;padding:10px 14px;min-height:40px;cursor:pointer;font-size:12.5px;transition:background .2s}
+.quick button:hover{background:rgba(34,211,238,.14)}
+#sabForm{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#sabForm input{flex:1}
+@media (max-width:640px){.kpi .val{font-size:21px}header.hero{padding:16px}.orbit{width:64px;height:64px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.kpi:hover,.btn:hover,.langbtn:hover,#sabBtn:hover{transform:none}.card:hover .ico{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <span class="badge" data-i="badge"></span>
+    <h1 data-i="title"></h1>
+    <p data-i="subtitle"></p>
+    <p style="font-weight:700;color:var(--txt)" data-i="credit"></p>
+  </div>
+  <svg class="orbit" viewBox="0 0 92 92" aria-hidden="true">
+    <circle class="ring" cx="46" cy="46" r="40"/><circle class="ring ring2" cx="46" cy="46" r="28"/>
+    <g class="ring"><circle class="sat" cx="86" cy="46" r="4"/></g>
+    <g class="ring ring2"><circle class="sat2" cx="46" cy="18" r="3.4"/></g>
+    <path class="drone" d="M46 38l4 8h-8z M34 42h24v3H34z M40 52h12l-2 5h-8z"/>
+  </svg>
+  <button class="langbtn" id="langBtn" type="button">English</button>
+</header>
+
+<section class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span data-i="dash"></span></h2>
+  <p class="sub" data-i="dashSub"></p>
+  <div class="grid kpis" id="kpis"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-i="sats"></span></h2>
+  <p class="sub" data-i="satsSub"></p>
+  <div class="sample" id="sampleNote"></div>
+  <div class="tblwrap" style="margin-top:12px"><table id="satTable">
+    <thead><tr><th scope="col" data-i="cName"></th><th scope="col" data-i="cConst"></th><th scope="col" data-i="cAz"></th><th scope="col" data-i="cEl"></th><th scope="col" data-i="cSnr"></th><th scope="col" data-i="cUse"></th><th scope="col"></th></tr></thead>
+    <tbody id="satBody"></tbody>
+  </table></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn" id="addSat" type="button" data-i="addSat"></button>
+    <button class="btn ghost" id="loadSample" type="button" data-i="loadSample"></button>
+    <button class="btn ghost" id="clearSats" type="button" data-i="clear"></button>
+  </div>
+  <label class="f" style="margin-top:16px"><span data-i="csvLab"></span>
+    <textarea id="csvIn" rows="4" placeholder="G12,GPS,45,62,44&#10;E11,Galileo,140,38,41"></textarea></label>
+  <div class="row">
+    <button class="btn ghost" id="importCsv" type="button" data-i="importCsv"></button>
+    <label class="btn ghost" id="csvFileLab" tabindex="0" role="button" style="cursor:pointer"><span data-i="importFile"></span><input type="file" id="csvFile" accept=".csv,.txt" hidden></label>
+    <span id="csvMsg" aria-live="polite" style="color:var(--mut);font-size:13px"></span>
+  </div>
+</section>
+
+<section class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg><span data-i="settings"></span></h2>
+  <p class="sub" data-i="settingsSub"></p>
+  <div class="grid cols" id="settingsGrid"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg><span data-i="charts"></span></h2>
+  <div class="grid cols">
+    <div><h3 data-i="skyTitle"></h3><canvas class="chart" id="sky" width="520" height="520" role="img"></canvas>
+      <div class="legend" id="skyLegend"></div></div>
+    <div><h3 data-i="budgetTitle"></h3><canvas class="chart" id="budget" width="560" height="340" role="img"></canvas><div class="legend" id="budgetLegend"></div>
+      <h3 data-i="sweepTitle" style="margin-top:18px"></h3><canvas class="chart" id="sweep" width="560" height="320" role="img"></canvas>
+      <div class="legend" id="sweepLegend"></div></div>
+  </div>
+  <div class="note" style="margin-top:16px" data-i="honest"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg><span data-i="exportT"></span></h2>
+  <div class="row">
+    <button class="btn" id="expJson" type="button" data-i="expJson"></button>
+    <button class="btn ghost" id="expCsv" type="button" data-i="expCsv"></button>
+    <button class="btn ghost" id="copyReport" type="button" data-i="copyReport"></button>
+    <span id="expMsg" aria-live="polite" style="color:var(--acc2);font-size:13px;white-space:pre-wrap"></span>
+  </div>
+  <h3 data-i="logT" style="margin-top:18px"></h3>
+  <ul id="log"></ul>
+</section>
+
+<section class="card how">
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5z"/><path d="M4 19.5A2.5 2.5 0 006.5 22H20v-5"/></svg><span data-i="howT"></span></h2>
+  <ol id="howList"></ol>
+</section>
+
+<footer>
+  <div><b>المبرمج مرتضى / Programmer Mortada</b></div>
+  <div>Instagram: <a href="https://instagram.com/hd34" target="_blank" rel="noopener">@hd34</a> ·
+  <a href="tel:+17633422732">+17633422732</a> · <a href="tel:+447576061496">+447576061496</a></div>
+  <div data-i="footNote"></div>
+</footer>
+</div>
+
+<button id="sabBtn" type="button" aria-label="Sabouna AI" aria-expanded="false" aria-controls="sabPanel">
+  <span class="eye l"><span class="pupil"></span></span>
+  <span class="eye r"><span class="pupil"></span></span>
+</button>
+<div id="sabPanel" role="dialog" aria-label="Sabouna AI">
+  <div class="head"><span>🔴 <span data-i="sabName"></span></span>
+  <button class="btn ghost" id="sabClose" type="button" aria-label="Close" style="padding:10px 14px;min-height:40px">✕</button></div>
+  <div id="sabMsgs" aria-live="polite"></div>
+  <div class="quick" id="sabQuick"></div>
+  <form id="sabForm"><input id="sabInput" autocomplete="off" aria-label="Sabouna AI"><button class="btn" type="submit" data-i="send"></button></form>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const CONSTS=["GPS","Galileo","GLONASS","BeiDou","QZSS","NavIC"];
+const CCOLOR={GPS:"#22d3ee",Galileo:"#34d399",GLONASS:"#fbbf24",BeiDou:"#fb7185",QZSS:"#a78bfa",NavIC:"#f472b6"};
+const I={
+ar:{badge:"🛰️ هندسة طائرات مسيّرة — مسح RTK/GNSS",title:"مختبر دقة RTK وGNSS للمسيّرات",
+subtitle:"احسب DOP الحقيقي من هندسة أقمارك الفعلية (سمت/ارتفاع كل قمر) بعكس مصفوفة الهندسة، وميزانية خطأ RTK بخط الأساس وppm، وحكم Go / No-Go شفاف قبل طيران المسح — مثل أدوات تخطيط GNSS الأمريكية والأوروبية، بالعربي.",
+credit:"المبرمج مرتضى / Programmer Mortada",dash:"لوحة التحكم الحية",
+dashSub:"كل المؤشرات محسوبة لحظياً من جدول الأقمار وإعداداتك بالأسفل — غيّر أي قيمة وتتحدث اللوحة والرسوم فوراً.",
+sats:"الأقمار المرصودة",satsSub:"أدخل السمت (Azimuth ‏0–360°) والارتفاع (Elevation ‏0–90°) وSNR من شاشة مستقبِل RTK أو تطبيق GNSS عندك. الأقمار تحت قناع الارتفاع أو غير المفعّلة تُستبعد من حساب DOP.",
+cName:"القمر",cConst:"الكوكبة",cAz:"السمت °",cEl:"الارتفاع °",cSnr:"SNR dB-Hz",cUse:"مستخدم",
+addSat:"➕ إضافة قمر",loadSample:"تحميل عيّنة تجريبية",clear:"مسح الكل",
+csvLab:"استيراد CSV — كل سطر: الاسم,الكوكبة,السمت,الارتفاع,SNR (SNR اختياري)",
+importCsv:"استيراد من النص",importFile:"📂 استيراد ملف CSV",
+settings:"إعدادات RTK والهدف",settingsSub:"أرقام مواصفة مستقبِلك من ورقة بياناته (مثال شائع: أفقي 8مم + 1ppm، عمودي 15مم + 1ppm). كل عامل تخطيطي معلن وقابل للتعديل — لا رقم مخفي.",
+charts:"السماء وميزانية الخطأ",skyTitle:"مخطط السماء (Sky Plot) — المركز = فوق الرأس",
+budgetTitle:"ميزانية الخطأ (مم) — مكوّنات أفقية وعمودية",
+sweepTitle:"الدقة المتوقعة مقابل طول خط الأساس",
+honest:"⚠️ بصراحة: DOP هنا محسوب بدقة رياضية من السمت/الارتفاع الذي تدخله، ومواصفة ppm من ورقة بيانات مستقبِلك. لكن عوامل عامل الحل (Float/DGPS) ومعدل تقادم التصحيح وعقوبة الهندسة هي عوامل تخطيطية معلنة قابلة للتعديل، لا قياس ميداني. انحيازات ما بين الكوكبات في حل متعدد GNSS (هنا ساعة واحدة فـDOP متفائل قليلاً)، وتعدد المسارات (Multipath) ونشاط الأيونوسفير ونموذج الجيويد غير مشمولة وقد تتجاوز كل ما هنا — تحقق دائماً على نقطة تحكم معروفة قبل المسح.",
+exportT:"تصدير وسجل الأحداث",expJson:"تصدير تقرير JSON",expCsv:"تصدير الأقمار CSV",copyReport:"نسخ ملخص التقرير",
+logT:"سجل الأحداث",howT:"طريقة الاستخدام خطوة بخطوة",
+how:["افتح شاشة الأقمار في مستقبِل RTK أو تطبيق GNSS وانسخ سمت وارتفاع وSNR كل قمر إلى الجدول (أو استورد CSV).",
+"اضبط قناع الارتفاع وطول خط الأساس لقاعدة RTK وأرقام مواصفة مستقبِلك (مم + ppm) وهدف الدقة لمشروعك.",
+"اقرأ لوحة التحكم: DOP بأنواعه، الدقة الأفقية/العمودية المتوقعة، وحكم Go / No-Go مع كل فحص بسببه.",
+"جرّب: ارفع قناع الارتفاع أو قرّب القاعدة وشاهد مخطط السماء ومنحنى خط الأساس يتحدثان فوراً لاختيار أفضل إعداد.",
+"صدّر تقرير JSON أو انسخ الملخص لأرشفة خطة الطيران، واسأل صابونة AI 🔴 عن أي مؤشر."],
+footNote:"مشروع حقيقي يعمل محلياً بالكامل في متصفحك — بياناتك لا تغادر جهازك (عدا سؤال عام ترسله لصابونة).",
+sabName:"صابونة AI",send:"إرسال",
+kUsed:"أقمار مستخدمة",kPdop:"PDOP",kHdop:"HDOP",kVdop:"VDOP",kGdop:"GDOP",
+kHoriz:"دقة أفقية متوقعة",kVert:"دقة عمودية متوقعة",kBase:"خط الأساس",kScore:"درجة الجاهزية",
+mm:"مم",km:"كم",of:"من",consts:"كوكبات",
+go:"✅ GO — جاهز للطيران",nogo:"⛔ NO-GO — لا تطير بعد",
+chkSats:"أقمار ≥ 5",chkPdop:"PDOP ≤ 3",chkH:"أفقي ضمن الهدف",chkV:"عمودي ضمن الهدف",chkAge:"تقادم تصحيح ≤ 10ث",chkGap:"أكبر فجوة سمت ≤ 150°",
+sampleNote:"🧪 العيّنة الحالية اصطناعية تجريبية موسومة (ليست رصداً حقيقياً) — استبدلها بأقمار مستقبِلك الفعلية.",
+realNote:"✅ بياناتك أنت — عدّل أي قمر وتتحدث كل الحسابات فوراً.",
+del:"حذف",imported:n=>`استُورد ${n} قمراً`,badRows:n=>`(${n} سطر غير صالح تُرك)`,noneImported:"لا سطور صالحة — تحقق من الصيغة.",
+copied:"نُسخ الملخص ✓",downloaded:"نُزّل الملف ✓",
+sMask:"قناع الارتفاع (°)",sBase:"طول خط الأساس للقاعدة (كم)",sHF:"مواصفة أفقية ثابتة (مم)",sHP:"مواصفة أفقية (ppm = مم/كم)",
+sVF:"مواصفة عمودية ثابتة (مم)",sVP:"مواصفة عمودية (ppm)",sBaseErr:"خطأ موضع القاعدة (مم) — يُضاف مباشرة لأنه منهجي",
+sAge:"تقادم التصحيح (ثانية)",sAgeRate:"عامل تقادم تخطيطي (مم/ثانية)",sSigma:"ضوضاء قياس المدى σ (مم) لعقوبة الهندسة",
+sSol:"نوع الحل",sTargetH:"هدف الدقة الأفقية (مم)",sTargetV:"هدف الدقة العمودية (مم)",
+solFix:"RTK FIX (×1)",solFloat:"RTK Float (عامل تخطيطي ×5)",solDgps:"DGPS (تخطيطي ثابت 400/600مم، بلا خط أساس)",solStand:"مستقل Standalone (تخطيطي ثابت 2500/4000مم، بلا قاعدة/تصحيح)",
+bSpec:"مواصفة ppm",bGeo:"هندسة DOP×σ",bAge:"تقادم",bBase:"خطأ قاعدة",bTotal:"المجموع",bHoriz:"أفقي",bVert:"عمودي",
+swH:"أفقي متوقع",swV:"عمودي متوقع",swTarget:"هدف أفقي",swX:"خط الأساس كم",
+logInit:"بدأ المختبر بالعيّنة الاصطناعية الموسومة",logEdit:"حُدّثت الحسابات من بياناتك",
+logSample:"حُمّلت العيّنة الاصطناعية الموسومة",logClear:"مُسحت كل الأقمار",logAdd:"أُضيف قمر",logDel:"حُذف قمر",logImport:"استُوردت أقمار من CSV",
+needFour:"يلزم 4 أقمار مستخدمة على الأقل لحساب DOP (و5+ لحكم GO).",
+singular:"هندسة منحلّة: الأقمار على خط/مستوى واحد أو كلها تقريباً بنفس الارتفاع — مصفوفة الهندسة غير قابلة للعكس.",
+meanEl:"متوسط الارتفاع",meanSnr:"متوسط SNR",gap:"أكبر فجوة سمت",sector:"تغطية قطاعات السماء",
+mixedNote:"⚠️ بيانات مختلطة: بعض الأقمار ما تزال من العيّنة الاصطناعية — الحكم ليس رصداً حقيقياً كاملاً بعد.",sampleBadge:"🧪 عيّنة اصطناعية — ليست رصداً حقيقياً",mixedBadge:"⚠️ بيانات مختلطة فيها عيّنة اصطناعية",scoreNote:"تركيب درجة الجاهزية: أقمار 20 + PDOP ‏25 + هدف أفقي 25 + هدف عمودي 15 + تقادم 7 + قطاعات سماء 8 = 100.",zeroSpec:"⚠️ مواصفة مستقبِل صفرية غير واقعية — أدخل أرقام ورقة بيانات مستقبِلك.",copyFail:"تعذّر النسخ التلقائي — انسخ يدوياً:",tooMany:"تجاوز حد 500 قمر — قُلّص الاستيراد.",fileErr:"تعذّرت قراءة الملف.",fileBig:"الملف أكبر من 1MB.",logRestored:"استُعيدت بياناتك المحفوظة",sabHi:"أهلاً! أنا صابونة AI 🔴 اسألني عن DOP أو ميزانية الخطأ أو حكم GO، أو أي سؤال عام.",
+sabPlaceholder:"اسأل صابونة AI…",thinking:"صابونة تفكّر…",
+quick:["ما هذا المشروع؟","اشرح مؤشرات اللوحة","لماذا الحكم هكذا؟","كيف أستخدمه؟"],
+unavailable:"تعذّر الوصول لخادم صابونة الآن — جرّب بعد قليل. (أسئلة المشروع أجيب عنها محلياً دائماً.)"},
+en:{badge:"🛰️ Drone Engineering — RTK/GNSS Surveying",title:"Drone RTK GNSS Accuracy Lab",
+subtitle:"Compute real DOP from your actual satellite geometry (azimuth/elevation per satellite) by inverting the geometry matrix, plus an RTK baseline ppm error budget and a transparent Go / No-Go verdict before your survey flight — like US/European GNSS planning tools, in Arabic and English.",
+credit:"Programmer Mortada / المبرمج مرتضى",dash:"Live Dashboard",
+dashSub:"Every indicator is computed live from the satellite table and your settings below — change anything and the dashboard and charts update instantly.",
+sats:"Tracked Satellites",satsSub:"Enter azimuth (0–360°), elevation (0–90°) and SNR from your RTK receiver or GNSS app sky screen. Satellites below the elevation mask or disabled are excluded from DOP.",
+cName:"Satellite",cConst:"Constellation",cAz:"Azimuth °",cEl:"Elevation °",cSnr:"SNR dB-Hz",cUse:"Used",
+addSat:"➕ Add satellite",loadSample:"Load demo sample",clear:"Clear all",
+csvLab:"Import CSV — one per line: name,constellation,azimuth,elevation,SNR (SNR optional)",
+importCsv:"Import from text",importFile:"📂 Import CSV file",
+settings:"RTK Settings & Target",settingsSub:"Your receiver datasheet numbers (a common example: horizontal 8mm + 1ppm, vertical 15mm + 1ppm). Every planning factor is declared and editable — no hidden numbers.",
+charts:"Sky & Error Budget",skyTitle:"Sky Plot — centre = zenith",
+budgetTitle:"Error budget (mm) — horizontal & vertical components",
+sweepTitle:"Expected accuracy vs baseline length",
+honest:"⚠️ Honestly: DOP here is exact mathematics from the azimuth/elevation you enter, and the ppm spec is your receiver datasheet. But the solution-type factors (Float/DGPS), correction-age rate and geometry penalty are declared, editable planning factors — not a field measurement. Inter-system biases in multi-GNSS solutions (one clock here, so DOP is slightly optimistic), multipath, ionospheric activity and geoid model error are not included and can exceed everything here — always check on known control before surveying.",
+exportT:"Export & Event Log",expJson:"Export JSON report",expCsv:"Export satellites CSV",copyReport:"Copy report summary",
+logT:"Event log",howT:"How to use, step by step",
+how:["Open the satellite screen on your RTK receiver or GNSS app and copy each satellite's azimuth, elevation and SNR into the table (or import CSV).",
+"Set the elevation mask, RTK base baseline length, your receiver spec (mm + ppm) and your project accuracy target.",
+"Read the dashboard: all DOP types, expected horizontal/vertical accuracy, and the Go / No-Go verdict with every check explained.",
+"Experiment: raise the mask or move the base closer and watch the sky plot and baseline curve update instantly to pick the best setup.",
+"Export the JSON report or copy the summary to archive the flight plan, and ask Sabouna AI 🔴 about any indicator."],
+footNote:"A real project running fully locally in your browser — your data never leaves your device (except a general question you send to Sabouna).",
+sabName:"Sabouna AI",send:"Send",
+kUsed:"Satellites used",kPdop:"PDOP",kHdop:"HDOP",kVdop:"VDOP",kGdop:"GDOP",
+kHoriz:"Expected horizontal",kVert:"Expected vertical",kBase:"Baseline",kScore:"Readiness score",
+mm:"mm",km:"km",of:"of",consts:"constellations",
+go:"✅ GO — ready to fly",nogo:"⛔ NO-GO — do not fly yet",
+chkSats:"Satellites ≥ 5",chkPdop:"PDOP ≤ 3",chkH:"Horizontal in target",chkV:"Vertical in target",chkAge:"Correction age ≤ 10s",chkGap:"Largest azimuth gap ≤ 150°",
+sampleNote:"🧪 Current data is a labelled synthetic demo sample (not a real observation) — replace it with your receiver's actual satellites.",
+realNote:"✅ Your own data — edit any satellite and every calculation updates instantly.",
+del:"Delete",imported:n=>`Imported ${n} satellites`,badRows:n=>`(${n} invalid lines skipped)`,noneImported:"No valid lines — check the format.",
+copied:"Summary copied ✓",downloaded:"File downloaded ✓",
+sMask:"Elevation mask (°)",sBase:"Base baseline length (km)",sHF:"Horizontal fixed spec (mm)",sHP:"Horizontal spec (ppm = mm/km)",
+sVF:"Vertical fixed spec (mm)",sVP:"Vertical spec (ppm)",sBaseErr:"Base position error (mm) — added directly, it is systematic",
+sAge:"Correction age (seconds)",sAgeRate:"Planning age factor (mm/second)",sSigma:"Ranging noise σ (mm) for geometry penalty",
+sSol:"Solution type",sTargetH:"Horizontal accuracy target (mm)",sTargetV:"Vertical accuracy target (mm)",
+solFix:"RTK FIX (×1)",solFloat:"RTK Float (planning factor ×5)",solDgps:"DGPS (fixed planning 400/600mm, no baseline)",solStand:"Standalone (fixed planning 2500/4000mm, no base/corrections)",
+bSpec:"ppm spec",bGeo:"Geometry DOP×σ",bAge:"Age",bBase:"Base error",bTotal:"Total",bHoriz:"Horizontal",bVert:"Vertical",
+swH:"Expected horizontal",swV:"Expected vertical",swTarget:"Horizontal target",swX:"Baseline km",
+logInit:"Lab started with the labelled synthetic sample",logEdit:"Recalculated from your data",
+logSample:"Loaded the labelled synthetic sample",logClear:"Cleared all satellites",logAdd:"Added a satellite",logDel:"Deleted a satellite",logImport:"Imported satellites from CSV",
+needFour:"At least 4 used satellites are needed for DOP (5+ for a GO verdict).",
+singular:"Degenerate geometry: satellites lie almost on one line/plane, or all at nearly the same elevation — the geometry matrix cannot be inverted.",
+meanEl:"Mean elevation",meanSnr:"Mean SNR",gap:"Largest azimuth gap",sector:"Sky sector coverage",
+mixedNote:"⚠️ Mixed data: some satellites are still from the synthetic sample — this verdict is not yet a fully real observation.",sampleBadge:"🧪 Synthetic sample — not a real observation",mixedBadge:"⚠️ Mixed data containing synthetic sample rows",scoreNote:"Readiness score composition: satellites 20 + PDOP 25 + horizontal target 25 + vertical target 15 + age 7 + sky sectors 8 = 100.",zeroSpec:"⚠️ A zero receiver spec is unrealistic — enter your receiver datasheet numbers.",copyFail:"Automatic copy failed — copy manually:",tooMany:"Over the 500-satellite cap — import trimmed.",fileErr:"Could not read the file.",fileBig:"File is larger than 1MB.",logRestored:"Restored your saved data",sabHi:"Hi! I am Sabouna AI 🔴 Ask me about DOP, the error budget or the GO verdict, or any general question.",
+sabPlaceholder:"Ask Sabouna AI…",thinking:"Sabouna is thinking…",
+quick:["What is this project?","Explain the dashboard","Why this verdict?","How do I use it?"],
+unavailable:"Sabouna's server is unreachable right now — try again shortly. (Project questions are always answered locally.)"}
+};
+let lang="ar";try{const _l=localStorage.getItem("rtk-lang");if(_l==="ar"||_l==="en")lang=_l;}catch(e){}
+const t=()=>I[lang];
+const SAMPLE=[["G12","GPS",45,62,44],["G15","GPS",120,38,41],["G24","GPS",210,55,43],["G32","GPS",305,30,39],
+["E11","Galileo",80,70,45],["E19","Galileo",175,42,42],["E30","Galileo",265,64,44],
+["R07","GLONASS",15,35,40],["R18","GLONASS",155,58,42],
+["C21","BeiDou",95,28,38],["C33","BeiDou",235,47,41],["C44","BeiDou",335,52,42]];
+let sats=[], last=null, logEntries=[];
+const SETTINGS=[
+ {k:"mask",lab:"sMask",min:0,max:45,step:1,val:15,type:"range"},
+ {k:"base",lab:"sBase",min:0,max:100,step:0.5,val:8,type:"number"},
+ {k:"hf",lab:"sHF",min:0,max:200,step:1,val:8,type:"number"},
+ {k:"hp",lab:"sHP",min:0,max:10,step:0.1,val:1,type:"number"},
+ {k:"vf",lab:"sVF",min:0,max:300,step:1,val:15,type:"number"},
+ {k:"vp",lab:"sVP",min:0,max:10,step:0.1,val:1,type:"number"},
+ {k:"baseErr",lab:"sBaseErr",min:0,max:5000,step:1,val:0,type:"number"},
+ {k:"age",lab:"sAge",min:0,max:300,step:1,val:2,type:"number"},
+ {k:"ageRate",lab:"sAgeRate",min:0,max:20,step:0.1,val:0.5,type:"number"},
+ {k:"sigma",lab:"sSigma",min:0,max:100,step:0.5,val:5,type:"number"},
+ {k:"sol",lab:"sSol",type:"select",val:"fix"},
+ {k:"targetH",lab:"sTargetH",min:1,max:5000,step:1,val:30,type:"number"},
+ {k:"targetV",lab:"sTargetV",min:1,max:5000,step:1,val:50,type:"number"}];
+let cfg={}; SETTINGS.forEach(s=>cfg[s.k]=s.val);
+let restored=false;
+function sanitizeSat(s){if(!s||typeof s!=="object")return null;
+ const az=parseFloat(s.az),el=parseFloat(s.el);
+ if(!Number.isFinite(az)||!Number.isFinite(el))return null;
+ const snr=s.snr===null||s.snr===undefined||s.snr===""?null:parseFloat(s.snr);
+ return{name:String(s.name||"S").slice(0,12),cons:CONSTS.includes(s.cons)?s.cons:"GPS",
+  az:((az%360)+360)%360,el:Math.min(90,Math.max(0,el)),
+  snr:Number.isFinite(snr)?Math.min(70,Math.max(0,snr)):null,use:s.use!==false,sample:!!s.sample};}
+try{const saved=JSON.parse(localStorage.getItem("rtk-state")||"null");
+ if(saved&&Array.isArray(saved.sats)){restored=true;
+  sats=saved.sats.map(sanitizeSat).filter(Boolean).slice(0,500);
+  if(saved.cfg&&typeof saved.cfg==="object")SETTINGS.forEach(st=>{
+   if(st.k==="sol"){const m={"1":"fix","5":"float","40":"dgps","150":"stand"};
+    cfg.sol=m[saved.cfg.sol]||(["fix","float","dgps","stand"].includes(saved.cfg.sol)?saved.cfg.sol:"fix");}
+   else{const v=parseFloat(saved.cfg[st.k]);
+    if(Number.isFinite(v))cfg[st.k]=Math.min(st.max,Math.max(st.min,v));}});}}catch(e){}
+if(!restored){sats=SAMPLE.map(a=>({name:a[0],cons:a[1],az:a[2],el:a[3],snr:a[4],use:true,sample:true}));}
+function sampleState(){const n=sats.filter(s=>s.sample).length;
+ return n===0?"real":(n===sats.length?"sample":"mixed");}
+function save(){try{localStorage.setItem("rtk-state",JSON.stringify({sats,cfg}));}catch(e){}}
+function log(msg){const time=new Date().toLocaleTimeString(lang==="ar"?"ar-IQ":"en-GB");
+ logEntries.unshift(time+" — "+msg);logEntries=logEntries.slice(0,30);
+ $("#log").innerHTML=logEntries.map(e=>"<li>"+e.replace(/</g,"&lt;")+"</li>").join("");}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const num=(v,d=0)=>{const n=parseFloat(v);return Number.isFinite(n)?n:d;};
+const fmt=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):"—";
+/* --- Real DOP: Q = (HᵀH)⁻¹, H rows in ENU + clock --- */
+function invert(M){const n=M.length,A=M.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+ for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+  if(Math.abs(A[p][c])<1e-12)return null;[A[c],A[p]]=[A[p],A[c]];
+  const d=A[c][c];for(let j=0;j<2*n;j++)A[c][j]/=d;
+  for(let r=0;r<n;r++){if(r===c)continue;const f=A[r][c];if(f)for(let j=0;j<2*n;j++)A[r][j]-=f*A[c][j];}}
+ return A.map(r=>r.slice(n));}
+function compute(){
+ const mask=num(cfg.mask),used=sats.filter(s=>s.use&&num(s.el)>=mask&&num(s.el)<=90);
+ const r={used,total:sats.length,mask,ok:false};
+ if(used.length>=4){
+  const H=used.map(s=>{const az=num(s.az)*Math.PI/180,el=num(s.el)*Math.PI/180;
+   return [-Math.cos(el)*Math.sin(az),-Math.cos(el)*Math.cos(az),-Math.sin(el),1];});
+  const N=Array.from({length:4},(_,i)=>Array.from({length:4},(_,j)=>H.reduce((a,h)=>a+h[i]*h[j],0)));
+  const Q=invert(N);
+  if(Q&&Q[0][0]>=0&&Q[1][1]>=0&&Q[2][2]>=0&&Q[3][3]>=0){
+   r.ok=true;r.hdop=Math.sqrt(Q[0][0]+Q[1][1]);r.vdop=Math.sqrt(Q[2][2]);
+   r.pdop=Math.sqrt(Q[0][0]+Q[1][1]+Q[2][2]);r.tdop=Math.sqrt(Q[3][3]);
+   r.gdop=Math.sqrt(Q[0][0]+Q[1][1]+Q[2][2]+Q[3][3]);}
+  else r.singular=true;}
+ const azs=used.map(s=>((num(s.az)%360)+360)%360).sort((a,b)=>a-b);
+ r.gap=360;if(azs.length){r.gap=0;azs.forEach((a,i)=>{
+   let d=((azs[(i+1)%azs.length]-a)+360)%360;
+   if(i===azs.length-1&&d===0)d=360;r.gap=Math.max(r.gap,d);});}
+ r.sectors=new Set(azs.map(a=>Math.floor(a/45))).size;
+ r.consts=new Set(used.map(s=>s.cons)).size;
+ r.meanEl=used.length?used.reduce((a,s)=>a+num(s.el),0)/used.length:NaN;
+ const snrs=used.map(s=>num(s.snr,NaN)).filter(Number.isFinite);
+ r.meanSnr=snrs.length?snrs.reduce((a,b)=>a+b,0)/snrs.length:NaN;
+ const solMode=cfg.sol,base=num(cfg.base);
+ r.solFactor=solMode==="float"?5:1;
+ if(solMode==="dgps"){r.specH=400;r.specV=600;}
+ else if(solMode==="stand"){r.specH=2500;r.specV=4000;}
+ else{r.specH=(num(cfg.hf)+num(cfg.hp)*base)*r.solFactor;
+      r.specV=(num(cfg.vf)+num(cfg.vp)*base)*r.solFactor;}
+ r.geoH=r.ok?r.hdop*num(cfg.sigma):NaN;
+ r.geoV=r.ok?r.vdop*num(cfg.sigma):NaN;
+ r.agePen=solMode==="stand"?0:num(cfg.age)*num(cfg.ageRate);
+ r.baseErr=solMode==="stand"?0:num(cfg.baseErr);
+ r.horiz=r.ok?Math.sqrt(r.specH**2+r.geoH**2+r.agePen**2)+r.baseErr:NaN;
+ r.vert=r.ok?Math.sqrt(r.specV**2+r.geoV**2+r.agePen**2)+r.baseErr:NaN;
+ r.checks=[used.length>=5, r.ok&&r.pdop<=3, r.ok&&r.horiz<=num(cfg.targetH),
+   r.ok&&r.vert<=num(cfg.targetV), solMode==="stand"||num(cfg.age)<=10, used.length>=2&&r.gap<=150];
+ r.go=r.checks.every(Boolean);
+ const parts=[clamp(used.length/14,0,1)*20, r.ok?clamp(1-(r.pdop-1)/5,0,1)*25:0,
+  r.ok?clamp(num(cfg.targetH)/Math.max(r.horiz,1),0,1)*25:0,
+  r.ok?clamp(num(cfg.targetV)/Math.max(r.vert,1),0,1)*15:0,
+  (solMode==="stand"?7:clamp(1-num(cfg.age)/30,0,1)*7), clamp(r.sectors/8,0,1)*8];
+ r.score=Math.round(parts.reduce((a,b)=>a+b,0));
+ last=r;return r;}
+function kpi(lab,val,unit,cls){return `<div class="kpi ${cls||""}"><div class="lab">${lab}</div><div class="val">${val} <span class="unit">${unit||""}</span></div></div>`;}
+const dopCls=v=>!Number.isFinite(v)?"bad":v<=2?"good":v<=4?"warn":"bad";
+function render(){
+ const L=t(),r=compute();
+ const ss=sampleState();$("#sampleNote").textContent=ss==="sample"?L.sampleNote:ss==="mixed"?L.mixedNote:L.realNote;
+ $("#kpis").innerHTML=[
+  kpi(L.kUsed,`${r.used.length} <span class="unit">${L.of} ${r.total} · ${r.consts} ${L.consts}</span>`,"",r.used.length>=5?"good":r.used.length>=4?"warn":"bad"),
+  kpi(L.kPdop,fmt(r.pdop),"",dopCls(r.pdop)),kpi(L.kHdop,fmt(r.hdop),"",dopCls(r.hdop)),
+  kpi(L.kVdop,fmt(r.vdop),"",dopCls(r.vdop)),kpi(L.kGdop,fmt(r.gdop),"",dopCls(r.gdop)),
+  kpi(L.kHoriz,fmt(r.horiz,1),L.mm,r.ok?(r.horiz<=num(cfg.targetH)?"good":"bad"):"bad"),
+  kpi(L.kVert,fmt(r.vert,1),L.mm,r.ok?(r.vert<=num(cfg.targetV)?"good":"bad"):"bad"),
+  kpi(L.kBase,fmt(num(cfg.base),1),L.km,""),
+  kpi(L.kScore,r.score,"/ 100",r.score>=70?"good":r.score>=45?"warn":"bad")].join("");
+ const chkLabs=[L.chkSats,L.chkPdop,L.chkH,L.chkV,L.chkAge,L.chkGap];
+ $("#verdict").className="verdict "+(r.go?"go":"nogo");
+ $("#verdict").innerHTML=`<span class="big">${r.go?L.go:L.nogo}</span>`+
+  (ss!=="real"?`<span class="chk no">${ss==="sample"?L.sampleBadge:L.mixedBadge}</span>`:"")+
+  `<div class="checks">`+
+  r.checks.map((c,i)=>`<span class="chk ${c?"ok":"no"}">${c?"✓":"✗"} ${chkLabs[i]}</span>`).join("")+"</div>"+
+  (r.ok?"":`<div style="color:var(--bad);font-size:14px">${r.singular?L.singular:L.needFour}</div>`)+
+  ((num(cfg.hf)===0&&num(cfg.hp)===0&&num(cfg.vf)===0&&num(cfg.vp)===0&&(cfg.sol==="fix"||cfg.sol==="float"))?`<div style="color:var(--warn);font-size:13px">${L.zeroSpec}</div>`:"")+
+  `<div style="color:var(--mut);font-size:12.5px">${L.scoreNote}</div>`+
+  `<div style="color:var(--mut);font-size:13px">${L.meanEl}: ${fmt(r.meanEl,1)}° · ${L.meanSnr}: ${fmt(r.meanSnr,1)} dB-Hz · ${L.gap}: ${fmt(r.gap,0)}° · ${L.sector}: ${r.sectors}/8</div>`;
+ drawSky(r);drawBudget(r);drawSweep(r);save();}
+function renderTable(){
+ const L=t(),mask=num(cfg.mask);
+ const esc=v=>String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+ $("#satBody").innerHTML=sats.map((s,i)=>`<tr class="${(!s.use||num(s.el)<mask)?"below":""}">
+  <td><input data-i="${i}" data-k="name" value="${esc(s.name)}" maxlength="12" aria-label="${L.cName} ${i+1}"></td>
+  <td><select data-i="${i}" data-k="cons" aria-label="${L.cConst} ${esc(s.name)}">${CONSTS.map(c=>`<option ${c===s.cons?"selected":""}>${c}</option>`).join("")}</select></td>
+  <td><input type="number" min="0" max="360" step="1" data-i="${i}" data-k="az" value="${s.az}" aria-label="${L.cAz} ${esc(s.name)}"></td>
+  <td><input type="number" min="0" max="90" step="1" data-i="${i}" data-k="el" value="${s.el}" aria-label="${L.cEl} ${esc(s.name)}"></td>
+  <td><input type="number" min="0" max="70" step="1" data-i="${i}" data-k="snr" value="${s.snr??""}" aria-label="${L.cSnr} ${esc(s.name)}"></td>
+  <td><input type="checkbox" data-i="${i}" data-k="use" ${s.use?"checked":""} aria-label="${L.cUse} ${esc(s.name)}"></td>
+  <td><button class="btn ghost" style="padding:10px 14px;min-height:40px" data-del="${i}" type="button" aria-label="${L.del} ${esc(s.name)}">✕</button></td></tr>`).join("");
+ $$("#satBody [data-k]").forEach(el=>{
+  el.addEventListener("input",()=>{
+   const i=+el.dataset.i,k=el.dataset.k;
+   if(k==="use")sats[i].use=el.checked;
+   else if(k==="name"||k==="cons")sats[i][k]=el.value;
+   else if(el.value.trim()===""){if(k==="snr")sats[i].snr=null;else return;}
+   else if(!Number.isFinite(parseFloat(el.value)))return;
+   else if(k==="az")sats[i].az=((parseFloat(el.value)%360)+360)%360;
+   else if(k==="el")sats[i].el=clamp(parseFloat(el.value),0,90);
+   else if(k==="snr")sats[i].snr=clamp(parseFloat(el.value),0,70);
+   if(k==="az"||k==="el")sats[i].sample=false;
+   const tr=el.closest("tr");
+   if(tr)tr.classList.toggle("below",!sats[i].use||sats[i].el<num(cfg.mask));
+   render();});
+  el.addEventListener("change",()=>{const i=+el.dataset.i,k=el.dataset.k;
+   if(k==="az"||k==="el"||k==="snr")el.value=sats[i][k]??"";});});
+ $$("#satBody [data-del]").forEach(b=>b.addEventListener("click",()=>{
+  sats.splice(+b.dataset.del,1);renderTable();render();log(t().logDel);$("#addSat").focus();}));}
+function renderSettings(){
+ const L=t();
+ $("#settingsGrid").innerHTML=SETTINGS.map(s=>{
+  if(s.type==="select")return `<label class="f"><span>${L[s.lab]}</span><select data-set="${s.k}">
+   <option value="fix">${L.solFix}</option><option value="float">${L.solFloat}</option>
+   <option value="dgps">${L.solDgps}</option><option value="stand">${L.solStand}</option></select></label>`;
+  if(s.type==="range")return `<label class="f"><span>${L[s.lab]}: <b id="maskVal">${cfg.mask}°</b></span>
+   <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${cfg[s.k]}" data-set="${s.k}"></label>`;
+  return `<label class="f"><span>${L[s.lab]}</span>
+   <input type="number" min="${s.min}" max="${s.max}" step="${s.step}" value="${cfg[s.k]}" data-set="${s.k}"></label>`;}).join("");
+ $$("[data-set]").forEach(el=>{if(el.tagName==="SELECT")el.value=String(cfg[el.dataset.set]);
+  el.addEventListener("input",()=>{const k=el.dataset.set,s=SETTINGS.find(x=>x.k===k);
+   if(k==="sol")cfg.sol=el.value;
+   else{if(el.value.trim()===""||!Number.isFinite(parseFloat(el.value)))return;
+    cfg[k]=clamp(parseFloat(el.value),s.min,s.max);}
+   if(k==="mask"){const mv=$("#maskVal");if(mv)mv.textContent=cfg.mask+"°";
+    $$("#satBody tr").forEach((tr,i)=>{if(sats[i])tr.classList.toggle("below",!sats[i].use||sats[i].el<num(cfg.mask));});}
+   render();});
+  el.addEventListener("change",()=>{const k=el.dataset.set;
+   if(k!=="sol")el.value=cfg[k];});});}
+/* --- Charts --- */
+let pulse=0;
+function drawSky(r){
+ const c=$("#sky"),x=c.getContext("2d"),W=c.width,cx=W/2,cy=W/2,R=W/2-34;
+ x.clearRect(0,0,W,W);
+ x.strokeStyle="rgba(110,200,255,.28)";x.fillStyle="#9fc3dd";x.font="14px system-ui";x.textAlign="center";
+ [0,15,30,45,60,75].forEach(el=>{const rr=R*(90-el)/90;x.beginPath();x.arc(cx,cy,rr,0,7);x.stroke();
+  x.fillText(el+"°",cx+4,cy-rr+15);});
+ for(let a=0;a<360;a+=45){const rad=a*Math.PI/180;
+  x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+R*Math.sin(rad),cy-R*Math.cos(rad));x.stroke();}
+ x.fillStyle="#eaf6ff";x.font="bold 16px system-ui";
+ x.fillText("N",cx,cy-R-10);x.fillText("S",cx,cy+R+24);x.fillText("E",cx+R+16,cy+5);x.fillText("W",cx-R-16,cy+5);
+ const mr=R*(90-num(cfg.mask))/90;
+ x.strokeStyle="rgba(251,191,36,.75)";x.setLineDash([6,5]);x.beginPath();x.arc(cx,cy,mr,0,7);x.stroke();x.setLineDash([]);
+ sats.forEach(s=>{const az=num(s.az)*Math.PI/180,el=clamp(num(s.el),0,90),rr=R*(90-el)/90;
+  const px=cx+rr*Math.sin(az),py=cy-rr*Math.cos(az),active=s.use&&el>=num(cfg.mask);
+  x.globalAlpha=active?1:.3;
+  x.beginPath();x.arc(px,py,11+2*Math.sin(pulse),0,7);
+  x.fillStyle=(CCOLOR[s.cons]||"#fff")+"33";x.fill();
+  x.beginPath();x.arc(px,py,7,0,7);x.fillStyle=CCOLOR[s.cons]||"#fff";x.fill();
+  x.fillStyle="#eaf6ff";x.font="bold 11px system-ui";x.fillText(String(s.name).slice(0,5),px,py-13);
+  x.globalAlpha=1;});
+ $("#sky").setAttribute("aria-label",t().skyTitle+": "+r.used.length+"/"+r.total);}
+function bars(cv,groups,labels,colors){
+ const x=cv.getContext("2d"),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
+ const all=groups.flat().filter(Number.isFinite),max=Math.max(10,...all)*1.15;
+ const padL=54,padB=44,padT=26,plotW=W-padL-16,plotH=H-padB-padT;
+ x.strokeStyle="rgba(110,200,255,.25)";x.fillStyle="#9fc3dd";x.font="12px system-ui";x.textAlign="end";
+ for(let i=0;i<=4;i++){const y=padT+plotH*i/4,v=max*(1-i/4);
+  x.beginPath();x.moveTo(padL,y);x.lineTo(W-16,y);x.stroke();x.fillText(v.toFixed(0),padL-7,y+4);}
+ const gw=plotW/groups.length,bw=Math.min(46,gw/(groups[0].length+1));
+ groups.forEach((g,gi)=>{g.forEach((v,bi)=>{if(!Number.isFinite(v))return;
+   const h=plotH*v/max,bx=padL+gw*gi+gw/2-(g.length*bw)/2+bi*bw,by=padT+plotH-h;
+   x.fillStyle=colors[bi];x.beginPath();if(x.roundRect)x.roundRect(bx,by,bw-5,h,5);else x.rect(bx,by,bw-5,h);x.fill();
+   x.fillStyle="#eaf6ff";x.textAlign="center";x.font="bold 13px system-ui";
+   x.fillText(v.toFixed(v<10?1:0),bx+(bw-5)/2,by-5);});
+  x.fillStyle="#9fc3dd";x.font="13px system-ui";x.textAlign="center";
+  x.fillText(labels[gi],padL+gw*gi+gw/2,H-16);});}
+function drawBudget(r){
+ const L=t();
+ bars($("#budget"),[[r.specH,r.geoH,r.agePen,r.baseErr,r.horiz],[r.specV,r.geoV,r.agePen,r.baseErr,r.vert]],
+  [L.bHoriz,L.bVert],["#22d3ee","#a78bfa","#fbbf24","#fb7185","#34d399"]);
+ $("#budget").setAttribute("aria-label",`${L.bSpec} / ${L.bGeo} / ${L.bAge} / ${L.bBase} / ${L.bTotal}`);
+ $("#budgetLegend").innerHTML=[[L.bSpec,"#22d3ee"],[L.bGeo,"#a78bfa"],[L.bAge,"#fbbf24"],[L.bBase,"#fb7185"],[L.bTotal,"#34d399"]]
+  .map(([lab,col])=>`<span><span class="dot" style="background:${col}"></span>${lab}</span>`).join("")+
+  (r.ok?"":`<span style="color:var(--bad)">${L.needFour}</span>`);}
+function drawSweep(r){
+ const L=t(),cv=$("#sweep"),x=cv.getContext("2d"),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
+ const bMax=Math.max(50,Math.ceil(num(cfg.base)/10)*10),pts=[];
+ const specAt=(vert,f,pp,b)=>cfg.sol==="dgps"?(vert?600:400)
+   :cfg.sol==="stand"?(vert?4000:2500)
+   :(f+pp*b)*(cfg.sol==="float"?5:1);
+ for(let b=0;b<=bMax;b+=bMax/50){
+  const hh=r.ok?Math.sqrt(specAt(false,num(cfg.hf),num(cfg.hp),b)**2+r.geoH**2+r.agePen**2)+r.baseErr:NaN;
+  const vv=r.ok?Math.sqrt(specAt(true,num(cfg.vf),num(cfg.vp),b)**2+r.geoV**2+r.agePen**2)+r.baseErr:NaN;
+  pts.push([b,hh,vv]);}
+ const max=Math.max(20,num(cfg.targetH)*1.4,
+  ...pts.flatMap(p=>[p[1],p[2]]).filter(Number.isFinite))*1.1;
+ const padL=54,padB=40,padT=18,plotW=W-padL-16,plotH=H-padB-padT;
+ const X=b=>padL+plotW*b/bMax,Y=v=>padT+plotH*(1-v/max);
+ x.strokeStyle="rgba(110,200,255,.25)";x.fillStyle="#9fc3dd";x.font="12px system-ui";x.textAlign="end";
+ for(let i=0;i<=4;i++){const v=max*i/4;x.beginPath();x.moveTo(padL,Y(v));x.lineTo(W-16,Y(v));x.stroke();
+  x.fillText(v.toFixed(0),padL-7,Y(v)+4);}
+ x.textAlign="center";[0,.2,.4,.6,.8,1].forEach(f=>x.fillText(Math.round(bMax*f),X(bMax*f),H-18));
+ x.fillText(L.swX,padL+plotW/2,H-3);
+ if(r.ok){[[1,"#22d3ee"],[2,"#fb7185"]].forEach(([idx,col])=>{
+   x.strokeStyle=col;x.lineWidth=2.6;x.beginPath();
+   pts.forEach((p,i)=>i?x.lineTo(X(p[0]),Y(p[idx])):x.moveTo(X(p[0]),Y(p[idx])));x.stroke();x.lineWidth=1;});
+  x.strokeStyle="rgba(52,211,153,.8)";x.setLineDash([6,5]);x.beginPath();
+  x.moveTo(padL,Y(num(cfg.targetH)));x.lineTo(W-16,Y(num(cfg.targetH)));x.stroke();x.setLineDash([]);
+  const bx=X(clamp(num(cfg.base),0,bMax));
+  x.strokeStyle="rgba(251,191,36,.85)";x.beginPath();x.moveTo(bx,padT);x.lineTo(bx,padT+plotH);x.stroke();
+  x.fillStyle="#fbbf24";x.beginPath();x.arc(bx,Y(r.horiz),5,0,7);x.fill();}
+ if(!r.ok){x.fillStyle="#fb7185";x.font="15px system-ui";x.textAlign="center";
+  x.fillText(L.needFour,W/2,H/2);}
+ $("#sweep").setAttribute("aria-label",L.sweepTitle);
+ $("#sweepLegend").innerHTML=
+  `<span><span class="dot" style="background:#22d3ee"></span>${L.swH}</span>
+   <span><span class="dot" style="background:#fb7185"></span>${L.swV}</span>
+   <span><span class="dot" style="background:#34d399"></span>${L.swTarget}</span>
+   <span><span class="dot" style="background:#fbbf24"></span>${L.kBase}</span>`;}
+const reducedMotion=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+setInterval(()=>{if(reducedMotion||document.hidden||!last)return;
+ const rect=$("#sky").getBoundingClientRect();
+ if(rect.bottom<0||rect.top>innerHeight)return;
+ pulse+=0.35;drawSky(last);},300);
+/* --- Actions --- */
+$("#addSat").addEventListener("click",()=>{
+ let n=sats.length+1;while(sats.some(s=>s.name==="S"+n))n++;
+ sats.push({name:"S"+n,cons:"GPS",az:0,el:45,snr:40,use:true});
+ renderTable();render();log(t().logAdd);});
+$("#loadSample").addEventListener("click",()=>{
+ sats=SAMPLE.map(a=>({name:a[0],cons:a[1],az:a[2],el:a[3],snr:a[4],use:true,sample:true}));renderTable();render();log(t().logSample);});
+$("#clearSats").addEventListener("click",()=>{sats=[];renderTable();render();log(t().logClear);});
+function splitCsvLine(line,delim){
+ const out=[];let cur="",q=false;
+ for(let i=0;i<line.length;i++){const c=line[i];
+  if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+  else if(c==='"'&&cur.trim()===""){q=true;cur="";}
+  else if(c===delim){out.push(cur.trim());cur="";}
+  else cur+=c;}
+ out.push(cur.trim());return out;}
+const CONS_ALIAS={gps:"GPS",galileo:"Galileo",glonass:"GLONASS",beidou:"BeiDou",qzss:"QZSS",navic:"NavIC",
+ "جي بي اس":"GPS","غاليليو":"Galileo","غلوناس":"GLONASS","بيدو":"BeiDou"};
+function parseCsv(text){
+ const out=[];let bad=0,trimmed=false,fromSample=false;
+ const norm=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+   .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/٫/g,".");
+ text.split(/\r\n|\r|\n/).forEach(raw=>{
+  const line=norm(raw).trim();
+  if(line.startsWith("#")){if(/SYNTHETIC|MIXED DATA/.test(line))fromSample=true;return;}
+  if(!line)return;
+  const outside=line.replace(/"[^"]*"/g,"");
+  const delim=outside.includes("\t")?"\t":(outside.includes(";")?";":",");
+  let p=splitCsvLine(line,delim);
+  if(delim!==",")p=p.map(v=>/^[+-]?\d+,\d+°?$/.test(v)?v.replace(",","."):v);
+  if(/^(name|satellite|sat|القمر|الاسم)$/i.test(p[0])&&
+     !CONS_ALIAS[String(p[1]||"").toLowerCase()])return;
+  if(out.length>=500){trimmed=true;return;}
+  let name,cons,az,el,snr,use=true;
+  if(p.length>=4){[name,cons,az,el,snr]=p;
+   if(p[5]!==undefined&&p[5]!=="")use=!/^(false|0|no|لا)$/i.test(p[5]);}
+  else if(p.length===3){name="S"+(out.length+1);cons="GPS";[az,el,snr]=p;}
+  else{bad++;return;}
+  const consOk=CONS_ALIAS[String(cons).toLowerCase()]||CONS_ALIAS[String(cons).trim()];
+  const strict=v=>/^[+-]?(\d+\.?\d*|\.\d+)°?$/.test(String(v).trim())?parseFloat(v):NaN;
+  az=strict(az);el=strict(el);
+  snr=snr===undefined||snr===""?null:strict(snr);
+  if(!consOk||!Number.isFinite(az)||!Number.isFinite(el)||el<0||el>90||
+     (snr!==null&&!Number.isFinite(snr))){bad++;return;}
+  out.push({name:[...String(name)].slice(0,12).join("")||"S",cons:consOk,
+   az:((az%360)+360)%360,el,snr:snr===null?null:clamp(snr,0,70),use,sample:fromSample});});
+ return{out,bad,trimmed};}
+function importText(text){
+ const{out,bad,trimmed}=parseCsv(text),L=t();
+ if(!out.length){$("#csvMsg").textContent=L.noneImported;return;}
+ sats=out;renderTable();render();log(L.logImport);
+ $("#csvMsg").textContent=L.imported(out.length)+(bad?" "+L.badRows(bad):"")+(trimmed?" "+L.tooMany:"");}
+$("#importCsv").addEventListener("click",()=>importText($("#csvIn").value));
+$("#csvFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+ if(f.size>1024*1024){$("#csvMsg").textContent=t().fileBig;return;}
+ f.text().then(importText).catch(()=>{$("#csvMsg").textContent=t().fileErr;});});
+$("#csvFileLab").addEventListener("keydown",e=>{
+ if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#csvFile").click();}});
+function download(name,content,type){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ $("#expMsg").textContent=t().downloaded;}
+function reportObj(){const r=last||compute(),nn=v=>Number.isFinite(v)?v:null;
+ return{project:"Drone RTK GNSS Accuracy Lab",credit:"Programmer Mortada / المبرمج مرتضى",
+  generatedAt:new Date().toISOString(),sampleData:sampleState(),settings:cfg,satellites:sats,
+  results:{used:r.used.length,total:r.total,constellations:r.consts,
+   geometryOk:r.ok,singular:!!r.singular,
+   reason:r.ok?null:(r.singular?"degenerate geometry":"fewer than 4 used satellites"),
+   pdop:nn(r.pdop),hdop:nn(r.hdop),vdop:nn(r.vdop),tdop:nn(r.tdop),gdop:nn(r.gdop),
+   horizMm:nn(r.horiz),vertMm:nn(r.vert),specH:r.specH,specV:r.specV,
+   geoH:nn(r.geoH),geoV:nn(r.geoV),agePenaltyMm:r.agePen,baseErrMm:r.baseErr,
+   score:r.score,go:r.go,
+   checks:{satellites:r.checks[0],pdop:r.checks[1],horizontal:r.checks[2],
+    vertical:r.checks[3],correctionAge:r.checks[4],azimuthGap:r.checks[5]},
+   meanEl:nn(r.meanEl),meanSnr:nn(r.meanSnr),largestAzimuthGap:r.gap,sectors:r.sectors},
+  note:"DOP exact from entered az/el; solution/age/geometry factors are declared planning factors, not field measurement."};}
+$("#expJson").addEventListener("click",()=>
+ download("drone-rtk-gnss-report.json",JSON.stringify(reportObj(),null,2),"application/json"));
+$("#expCsv").addEventListener("click",()=>{
+ const q=v=>{let s=String(v);if(/^\s*[=+\-@]/.test(s))s="'"+s.trimStart();
+   return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+ const ss=sampleState();
+ const rows=[...(ss!=="real"?["# "+(ss==="sample"?"SYNTHETIC SAMPLE - not a real observation":"MIXED DATA containing synthetic sample rows")]:[]),
+  "name,constellation,azimuth_deg,elevation_deg,snr_dbhz,used",
+  ...sats.map(s=>[s.name,s.cons,s.az,s.el,s.snr??"",s.use].map(q).join(","))];
+ download("satellites.csv","\ufeff"+rows.join("\n"),"text/csv;charset=utf-8");});
+$("#copyReport").addEventListener("click",async()=>{
+ const r=last||compute(),L=t();
+ const ss=sampleState();
+ const txt=(ss!=="real"?(ss==="sample"?L.sampleBadge:L.mixedBadge)+"\n":"")+
+  `${L.title} — ${L.credit}\n${L.kUsed}: ${r.used.length}/${r.total} · PDOP ${fmt(r.pdop)} · HDOP ${fmt(r.hdop)} · VDOP ${fmt(r.vdop)} · GDOP ${fmt(r.gdop)}\n${L.kHoriz}: ${fmt(r.horiz,1)} ${L.mm} · ${L.kVert}: ${fmt(r.vert,1)} ${L.mm} · ${L.kBase}: ${fmt(num(cfg.base),1)} ${L.km}\n${r.go?L.go:L.nogo} · ${L.kScore}: ${r.score}/100\nhttps://murtaza-omr.github.io/drone-rtk-gnss-accuracy-lab/`;
+ try{await navigator.clipboard.writeText(txt);$("#expMsg").textContent=L.copied;}
+ catch(e){$("#expMsg").textContent=L.copyFail+"\n"+txt;}});
+/* --- Language --- */
+function applyLang(){
+ const L=t();
+ document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ document.title=L.title+" — "+L.credit;
+ $$("[data-i]").forEach(el=>{const v=L[el.dataset.i];if(typeof v==="string")el.textContent=v;});
+ $("#langBtn").textContent=lang==="ar"?"English":"العربية";
+ $("#howList").innerHTML=L.how.map(h=>`<li>${h}</li>`).join("");
+ $("#sabInput").placeholder=L.sabPlaceholder;
+ $("#sabQuick").innerHTML=L.quick.map(q=>`<button type="button">${q}</button>`).join("");
+ $$("#sabQuick button").forEach(b=>b.addEventListener("click",()=>askSab(b.textContent)));
+ try{localStorage.setItem("rtk-lang",lang);}catch(e){}
+ $("#skyLegend").innerHTML=CONSTS.map(k=>`<span><span class="dot" style="background:${CCOLOR[k]}"></span>${k}</span>`).join("");
+ renderSettings();renderTable();render();}
+$("#langBtn").addEventListener("click",()=>{lang=lang==="ar"?"en":"ar";applyLang();log(t().logEdit);});
+/* --- Sabouna AI --- */
+const sabPanel=$("#sabPanel");let sabHistory=[],sabGreeted=false;
+function sabAdd(txt,me){const d=document.createElement("div");
+ d.className="msg "+(me?"me":"bot");d.textContent=txt;
+ $("#sabMsgs").appendChild(d);$("#sabMsgs").scrollTop=1e9;return d;}
+function setSab(open){sabPanel.classList.toggle("open",open);
+ $("#sabBtn").setAttribute("aria-expanded",String(open));
+ if(open&&!sabGreeted){sabGreeted=true;sabAdd(t().sabHi);}
+ if(open)$("#sabInput").focus();}
+$("#sabBtn").addEventListener("click",()=>setSab(!sabPanel.classList.contains("open")));
+$("#sabClose").addEventListener("click",()=>{setSab(false);$("#sabBtn").focus();});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&sabPanel.classList.contains("open")){setSab(false);$("#sabBtn").focus();}});
+function moveEyes(e){
+ const b=$("#sabBtn").getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
+ const dx=clamp((e.clientX-cx)/60,-3,3),dy=clamp((e.clientY-cy)/60,-2.5,2.5);
+ $$("#sabBtn .pupil").forEach(p=>p.style.transform=`translate(${dx}px,${dy}px)`);}
+document.addEventListener("pointermove",moveEyes);
+document.addEventListener("pointerdown",moveEyes);
+
+function localAnswer(q){
+ const L=t(),r=last||compute(),s=q.toLowerCase();
+ const ar=lang==="ar",ss=sampleState();
+ const warn=ss==="real"?"":(ss==="sample"?L.sampleBadge:L.mixedBadge)+"\n";
+ if(/كيف.*(أستخدم|استخدم|استعمال)|how (do i|to) use|طريقة الاستخدام/.test(s))
+  return L.how.map((x,i)=>(i+1)+". "+x).join("\n");
+ if(/ما هذا المشروع|what is this project|عن المشروع|about this project/.test(s))return ar?
+  "هذا مختبر دقة RTK وGNSS للمسيّرات: تدخل سمت وارتفاع كل قمر من مستقبِلك فيحسب DOP الحقيقي بعكس مصفوفة الهندسة، وميزانية خطأ RTK (مواصفة مم + ppm × خط الأساس) وحكم Go/No-Go قبل طيران المسح.":
+  "This is the Drone RTK GNSS Accuracy Lab: enter each satellite's azimuth/elevation from your receiver and it computes real DOP by inverting the geometry matrix, the RTK error budget (mm + ppm × baseline) and a Go/No-Go verdict before your survey flight.";
+ if(/لوحة|مؤشرات|dashboard|indicators|\b[phvg]dop\b/.test(s))return warn+(ar?
+  `الآن: ${r.used.length} قمراً مستخدماً، PDOP ‏${fmt(r.pdop)} وHDOP ‏${fmt(r.hdop)} وVDOP ‏${fmt(r.vdop)} (الأصغر أفضل، ≤2 ممتاز). الدقة المتوقعة أفقية ${fmt(r.horiz,1)}مم وعمودية ${fmt(r.vert,1)}مم على خط أساس ${fmt(num(cfg.base),1)}كم، ودرجة الجاهزية ${r.score}/100.`:
+  `Right now: ${r.used.length} satellites used, PDOP ${fmt(r.pdop)}, HDOP ${fmt(r.hdop)}, VDOP ${fmt(r.vdop)} (smaller is better, ≤2 is excellent). Expected accuracy ${fmt(r.horiz,1)}mm horizontal and ${fmt(r.vert,1)}mm vertical on a ${fmt(num(cfg.base),1)}km baseline, readiness ${r.score}/100.`);
+ if(/حكم|verdict|no-go|go or no|لماذا الحكم|why.*verdict/.test(s)){const labs=[L.chkSats,L.chkPdop,L.chkH,L.chkV,L.chkAge,L.chkGap];
+  const failed=r.checks.map((c,i)=>c?null:labs[i]).filter(Boolean);
+  return warn+(ar?(r.go?"الحكم GO لأن كل الفحوص الستة ناجحة: أقمار كافية، PDOP جيد، الدقة ضمن الهدف، التصحيح حديث وتوزيع السماء واسع."
+   :"الحكم NO-GO لأن هذه الفحوص فاشلة: "+failed.join("، ")+". جرّب تقريب القاعدة، خفض قناع الارتفاع، أو الانتظار لهندسة أقمار أفضل.")
+  :(r.go?"GO because all six checks pass: enough satellites, good PDOP, accuracy within target, fresh corrections and wide sky spread."
+   :"NO-GO because these checks fail: "+failed.join(", ")+". Try moving the base closer, lowering the mask, or waiting for better satellite geometry."));}
+
+ if(/ppm|خط الأساس|baseline/.test(s)){
+  if(cfg.sol==="dgps"||cfg.sol==="stand")return ar?
+   (cfg.sol==="stand"?"في الوضع المستقل الدقة التخطيطية ثابتة ولا تعتمد على خط الأساس أو تقادم التصحيح أو خطأ القاعدة: ":"في وضع DGPS الدقة التخطيطية ثابتة بلا اعتماد على خط الأساس، لكن تقادم التصحيح يبقى مؤثراً: ")+fmt(r.specH,0)+"مم أفقياً و"+fmt(r.specV,0)+"مم عمودياً (عامل تخطيطي معلن).":
+   (cfg.sol==="stand"?"In Standalone mode the planning accuracy is fixed, independent of baseline, correction age and base error: ":"In DGPS mode the planning accuracy is fixed with no baseline dependence, but correction age still applies: ")+fmt(r.specH,0)+"mm horizontal, "+fmt(r.specV,0)+"mm vertical (declared planning factor).";
+  const f=r.solFactor||1;
+  return ar?
+   `مواصفة RTK = (ثابت + ppm×خط الأساس) × عامل الحل. عندك: (${fmt(num(cfg.hf),0)}مم + ${fmt(num(cfg.hp),1)}ppm × ${fmt(num(cfg.base),1)}كم) × ${f} = ${fmt(r.specH,1)}مم قبل الهندسة والتقادم. كل كيلومتر إضافي يضيف ${fmt(num(cfg.hp)*f,1)}مم لأن أجواء القاعدة والمسيّرة تتباعد.`:
+   `RTK spec = (fixed + ppm × baseline) × solution factor. Yours: (${fmt(num(cfg.hf),0)}mm + ${fmt(num(cfg.hp),1)}ppm × ${fmt(num(cfg.base),1)}km) × ${f} = ${fmt(r.specH,1)}mm before geometry/age. Each extra kilometre adds ${fmt(num(cfg.hp)*f,1)}mm as base and rover atmospheres diverge.`;}
+ if(/من صنعك|من مطورك|who (made|developed) you/.test(s))return ar?
+  "أنا صابونة AI 🔴 مساعد هذا المشروع، وصانعي ومطوّري هو المبرمج مرتضى.":
+  "I am Sabouna AI 🔴, this project's assistant, made and developed by Programmer Mortada.";
+ return null;}
+async function askSab(q){
+ q=String(q||"").trim();if(!q)return;
+ sabAdd(q,true);
+ const local=localAnswer(q);
+ if(local){sabAdd(local);return;}
+ const wait=sabAdd(t().thinking);
+ try{
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),45000);
+  const res=await fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",{method:"POST",
+   headers:{"Content-Type":"application/json"},signal:ctrl.signal,
+   body:JSON.stringify({message:q,project:"drone-rtk-gnss-accuracy-lab",lang,
+    history:sabHistory.slice(-10)})});
+  const data=await res.json().catch(()=>({}));
+  clearTimeout(to);
+  if(data.reply){wait.textContent=data.reply;
+   sabHistory.push({role:"user",content:q},{role:"assistant",content:data.reply});}
+  else wait.textContent=data.error||t().unavailable;
+ }catch(e){wait.textContent=t().unavailable;}
+ $("#sabMsgs").scrollTop=1e9;}
+$("#sabForm").addEventListener("submit",e=>{e.preventDefault();
+ const v=$("#sabInput").value;$("#sabInput").value="";askSab(v);});
+applyLang();log(restored?t().logRestored:t().logInit);
+</script>
+</body>
+</html>
