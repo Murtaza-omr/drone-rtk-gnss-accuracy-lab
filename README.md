@@ -1,6 +1,6 @@
 # مختبر دقة RTK وGNSS للمسيّرات | Drone RTK GNSS Accuracy Lab
 
-**المبرمج مرتضى / Programmer Mortada**
+**المطور مرتضى / Developer Mortada**
 
 - المعاينة | Preview: https://murtaza-omr.github.io/drone-rtk-gnss-accuracy-lab/
 - المستودع | Repository: https://github.com/Murtaza-omr/drone-rtk-gnss-accuracy-lab
@@ -45,4 +45,4 @@ A real RTK/GNSS drone-survey planning tool like US/European GNSS planning apps, 
 - Instagram: [@hd34](https://instagram.com/hd34)
 - Phone / WhatsApp: [+17633422732](tel:+17633422732) · [+447576061496](tel:+447576061496)
 
-المبرمج مرتضى / Programmer Mortada
+المطور مرتضى / Developer Mortada
